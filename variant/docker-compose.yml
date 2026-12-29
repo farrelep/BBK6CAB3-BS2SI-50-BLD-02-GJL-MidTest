@@ -1,0 +1,62 @@
+# Variant Two-Tower stack (FastAPI + Redis). FAISS index is file-based inside artifacts/.
+# Dedicated Compose project, host port 10002.
+# Redis is NOT published to the host (API talks to it on the internal network only).
+#
+# From this folder:
+#   1) Place CSV at: ../sample_ecommerce_500k.csv
+#   2) docker compose run --rm api python data_prep.py
+#   3) docker compose up --build
+#
+# API: http://localhost:10002
+#   POST /events/click
+#   GET  /recommend/v2-two-tower?session_id=...
+#   GET  /health
+
+name: webtwotower-variant
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: webtwotower-variant-redis
+    # No host ports — prevents clash with any host Redis / keeps session store private
+    expose:
+      - "6379"
+    volumes:
+      - webtwotower_variant_redis_data:/data
+    networks:
+      - webtwotower_variant_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    container_name: webtwotower-variant-api
+    ports:
+      - "10002:8000"
+    environment:
+      CSV_PATH: /data/sample_ecommerce_500k.csv
+      ARTIFACTS_DIR: /app/artifacts
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    volumes:
+      - ../sample_ecommerce_500k.csv:/data/sample_ecommerce_500k.csv:ro
+      - ./artifacts:/app/artifacts
+    networks:
+      - webtwotower_variant_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  webtwotower_variant_net:
+    name: webtwotower_variant_net
+    driver: bridge
+
+volumes:
+  webtwotower_variant_redis_data:
+    name: webtwotower_variant_redis_data

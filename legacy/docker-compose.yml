@@ -1,0 +1,35 @@
+# Legacy baseline stack (no Redis / FAISS).
+# Dedicated Compose project, host port 10001.
+#
+# From this folder:
+#   1) Place CSV at: ../sample_ecommerce_500k.csv
+#   2) docker compose run --rm api python data_prep.py
+#   3) docker compose up --build
+#
+# API: http://localhost:10001
+#   GET  /recommend/legacy
+#   POST /events/click
+#   GET  /health
+
+name: webtwotower-legacy
+
+services:
+  api:
+    build: .
+    container_name: webtwotower-legacy-api
+    ports:
+      - "10001:8000"
+    environment:
+      CSV_PATH: /data/sample_ecommerce_500k.csv
+      ARTIFACTS_DIR: /app/artifacts
+    volumes:
+      - ../sample_ecommerce_500k.csv:/data/sample_ecommerce_500k.csv:ro
+      - ./artifacts:/app/artifacts
+    networks:
+      - webtwotower_legacy_net
+    restart: unless-stopped
+
+networks:
+  webtwotower_legacy_net:
+    name: webtwotower_legacy_net
+    driver: bridge
